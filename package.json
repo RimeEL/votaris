@@ -1,0 +1,16 @@
+{
+  "name": "votaris",
+  "version": "1.0.0",
+  "description": "Votaris — Vote electronique decentralise (Commit-Reveal) sur Ethereum / Hardhat",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.22.17"
+  }
+}
