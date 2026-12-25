@@ -34,7 +34,7 @@
 | Candidat inexistant | `candidateExists` | `security.test.js` |
 | Vote hors periode | verification des bornes (timestamps) | `security.test.js` |
 | Admin malveillant (pendant le Commit) | ajouts bloqués à partir de commitStart | `security.test.js` |
-| Ajout après registrationDeadline | **non couvert** : correction en attente | `security.test.js` (en échec) |
+| Ajout après registrationDeadline | corrigé (require registrationDeadline dans addCandidate et _registerVoter) | `security.test.js` |
 | Consultation anticipee | `getResults` revert avant `revealEnd` | `security.test.js` |
 
 ## 5. Limites a assumer honnetement (rapport)
@@ -55,4 +55,4 @@
 `registrationDeadline` est enregistrée mais n'est pas vérifiée par `addCandidate`
 ni `_registerVoter` : des ajouts restent possibles jusqu'à `commitStart`.
 Correction proposée : exiger `block.timestamp < registrationDeadline`
-dans les deux fonctions. Statut : en attente.
+dans les deux fonctions. Statut : corrigée (commit : 3a54f38).
