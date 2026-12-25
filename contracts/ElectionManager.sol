@@ -38,7 +38,7 @@ contract ElectionManager is IElectionManager {
         string name;
     }
 
-    address public admin;
+    address public immutable admin;
     uint256 public electionCount;
 
     mapping(uint256 => Election) private _elections;
@@ -110,6 +110,7 @@ contract ElectionManager is IElectionManager {
     function addCandidate(uint256 electionId, string calldata name) external onlyAdmin {
         require(electionExists(electionId), "No election");
         require(getCurrentPhase(electionId) == Phase.Registration, "Registration closed");
+        require(block.timestamp < _elections[electionId].registrationDeadline, "Registration closed");
 
         uint256 candidateId = _elections[electionId].candidateCount; // IDs continus a partir de 0
         _candidates[electionId][candidateId] = Candidate(candidateId, name);
@@ -133,6 +134,7 @@ contract ElectionManager is IElectionManager {
     function _registerVoter(uint256 electionId, address voter) private {
         require(electionExists(electionId), "No election");
         require(getCurrentPhase(electionId) == Phase.Registration, "Registration closed");
+        require(block.timestamp < _elections[electionId].registrationDeadline, "Registration closed");
         require(voter != address(0), "Zero voter");
 
         _registered[electionId][voter] = true;
