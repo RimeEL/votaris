@@ -1,31 +1,36 @@
-# Analyse du cout en gas — Votaris
+﻿# Analyse du gas
 
-> Livrable exige : analyse du cout en gas des operations principales (dans le rapport 10 pages).
-> A completer par Hiba.
+Solidity 0.8.24, optimiseur activé (200 runs), réseau local Hardhat.
+Valeurs moyennes mesurées sur la suite de tests après correctif.
 
-## Methode
-Le `hardhat-toolbox` inclut `hardhat-gas-reporter`. Pour l'activer, ajouter dans
-`hardhat.config.js` :
+| Opération | Payée par | Gas moyen |
+|---|---|---|
+| Déploiement ElectionManager | Admin | 931 821 |
+| Déploiement VotingSystem | Admin | 918 689 |
+| createElection | Admin | 200 453 |
+| addCandidate | Admin | 80 773 |
+| registerVoter | Admin | 52 676 |
+| registerVoters (lot) | Admin | 101 869 |
+| commitVote | Électeur | 100 875 |
+| revealVote | Électeur | 102 960 |
 
-```js
-gasReporter: { enabled: true, currency: "EUR" }
-```
+## Scrutin type (3 candidats, 3 électeurs, hors déploiement)
 
-puis lancer `npx hardhat test`. Le rapport s'affiche par fonction.
+| Étape | Gas estimé |
+|---|---|
+| Création | 200 453 |
+| 3 candidats | 242 319 |
+| Inscription groupée | 101 869 |
+| 3 commits | 302 625 |
+| 3 révélations | 308 880 |
+| **Total** | **1 156 146** |
 
-## Operations principales a mesurer
-
-| Operation | Contrat | Gas (a remplir) | Commentaire |
-|---|---|---|---|
-| `createElection` | ElectionManager | | ecriture struct + evenement |
-| `addCandidate` | ElectionManager | | |
-| `registerVoter` | ElectionManager | | 1 ecriture par electeur |
-| `commitVote` | VotingSystem | | 1 slot (commitment) + flag |
-| `revealVote` | VotingSystem | | verif hash + incrementation |
-| `getResults` | VotingSystem | | `view` (gratuit en lecture) |
-
-## Points d'analyse attendus
-- Cout de l'inscription proportionnel au nombre d'electeurs (scalabilite on-chain).
-- Comparaison commit vs reveal.
-- Pistes d'optimisation (packing de struct, `calldata`, evenements vs stockage) — a discuter,
-  pas forcement a implementer.
+## Observations
+- Voter coûte environ 203 835 gas par électeur (commit + reveal).
+- L'inscription groupée est moins chère par électeur que des
+  inscriptions individuelles.
+- Le premier commit et la première révélation coûtent environ
+  17 000 gas de plus, car un compteur passe de zéro à une valeur non nulle.
+- getResults est une lecture : gratuite lorsqu'elle est appelée hors transaction.
+- Le coût des votes croît linéairement avec le nombre d'électeurs
+  (environ 10,2 millions de gas pour 50 votants, par extrapolation).

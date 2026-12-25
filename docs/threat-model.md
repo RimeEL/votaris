@@ -33,7 +33,8 @@
 | Faux electeur | `isRegistered` via IElectionManager | `security.test.js` |
 | Candidat inexistant | `candidateExists` | `security.test.js` |
 | Vote hors periode | verification des bornes (timestamps) | `security.test.js` |
-| Admin malveillant | verrouillage candidats/inscriptions apres inscription | `election.test.js` |
+| Admin malveillant (pendant le Commit) | ajouts bloqués à partir de commitStart | `security.test.js` |
+| Ajout après registrationDeadline | corrigé (require registrationDeadline dans addCandidate et _registerVoter) | `security.test.js` |
 | Consultation anticipee | `getResults` revert avant `revealEnd` | `security.test.js` |
 
 ## 5. Limites a assumer honnetement (rapport)
@@ -45,3 +46,13 @@
 4. La blockchain prouve qu'une action autorisee a eu lieu, **pas** que l'electeur n'a pas ete
    contraint ou influence hors chaine.
 5. Un vote non revele ne participe pas au resultat final (compte separement).
+6. Les **résultats partiels sont calculables pendant le Reveal** : les révélations
+   sont des transactions publiques.
+7. Un **administrateur malveillant peut inscrire de fausses adresses** qu'il contrôle.
+8. Un **nonce sauvegardé dans le navigateur peut être volé** (XSS, poste partagé).
+
+## 6. Faille identifiée par les tests
+`registrationDeadline` est enregistrée mais n'est pas vérifiée par `addCandidate`
+ni `_registerVoter` : des ajouts restent possibles jusqu'à `commitStart`.
+Correction proposée : exiger `block.timestamp < registrationDeadline`
+dans les deux fonctions. Statut : corrigée (commit : 3a54f38).

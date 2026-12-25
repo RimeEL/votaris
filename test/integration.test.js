@@ -1,36 +1,63 @@
-// Tests d'integration  —  Responsable : Hiba FAHIM (avec Rime & Sanaa)
-// Branche le VRAI ElectionManager au VRAI VotingSystem et deroule un scrutin complet.
+﻿// Tests d'integration : ElectionManager + VotingSystem
 // Lancement : npx hardhat test test/integration.test.js
 
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
-const { time } = require("@nomicfoundation/hardhat-network-helpers");
+const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 
 describe("Integration — ElectionManager + VotingSystem", function () {
-  let em, voting;
-  let admin, v1, v2, v3;
+  async function scrutin() {
+    const [, e1, e2, e3] = await ethers.getSigners();
+    const em = await (await ethers.getContractFactory("ElectionManager")).deploy();
+    const vs = await (await ethers.getContractFactory("VotingSystem")).deploy(em.target);
 
-  beforeEach(async function () {
-    [admin, v1, v2, v3] = await ethers.getSigners();
+    const now = await time.latest();
+    const t = { deadline: now + 100, cs: now + 200, ce: now + 300, rs: now + 400, re: now + 500 };
+    await em.createElection("Delegue", t.deadline, t.cs, t.ce, t.rs, t.re);
+    for (const nom of ["A", "B", "C"]) await em.addCandidate(1, nom);
+    await em.registerVoters(1, [e1.address, e2.address, e3.address]);
 
-    const EM = await ethers.getContractFactory("ElectionManager");
-    em = await EM.deploy();
+    const votes = [[e1, 0], [e2, 1], [e3, 2]].map(([voter, candidat]) => ({
+      voter, candidat, nonce: ethers.hexlify(ethers.randomBytes(32)),
+    }));
 
-    const VS = await ethers.getContractFactory("VotingSystem");
-    voting = await VS.deploy(await em.getAddress());
+    await time.increaseTo(t.cs);
+    for (const v of votes) {
+      const c = await vs.computeCommitment(1, v.voter.address, v.candidat, v.nonce);
+      await vs.connect(v.voter).commitVote(1, c);
+    }
+
+    await time.increaseTo(t.rs);
+    for (const v of votes.slice(0, 2)) {
+      await vs.connect(v.voter).revealVote(1, v.candidat, v.nonce);
+    }
+    return { vs, t };
+  }
+
+  it("devrait derouler un scrutin complet de bout en bout", async function () {
+    const { vs, t } = await loadFixture(scrutin);
+    await time.increaseTo(t.re);
+    expect(await vs.getResults(1)).to.deep.equal([1n, 1n, 0n]);
+    expect(await vs.committedCount(1)).to.equal(3n);
+    expect(await vs.revealedCount(1)).to.equal(2n);
+    expect(await vs.getUnrevealedVotes(1)).to.equal(1n);
   });
 
-  // TODO (equipe) — scenario complet attendu en demonstration :
-  //  1. admin.createElection(...)
-  //  2. addCandidate x3, registerVoter(v1..v3)
-  //  3. avancer le temps jusqu'a la phase Commit (time.increaseTo)
-  //  4. v1..v3 commitVote(...)
-  //  5. avancer jusqu'a la phase Reveal
-  //  6. v1, v2 revealVote(...) ; v3 ne revele pas
-  //  7. avancer apres revealEnd
-  //  8. getResults => [1, 1, 0] et getUnrevealedVotes => 1
-  //  9. le verificateur (other) recalcule le resultat sans privilege
-  it("devrait derouler un scrutin complet de bout en bout");
-  it("devrait exposer les resultats seulement apres revealEnd");
-  it("devrait permettre a un verificateur de recalculer le resultat");
+  it("devrait exposer les resultats seulement apres revealEnd", async function () {
+    const { vs, t } = await loadFixture(scrutin);
+    await expect(vs.getResults(1)).to.be.revertedWith("Results not available yet");
+    await time.increaseTo(t.re);
+    expect(await vs.getResults(1)).to.have.lengthOf(3);
+  });
+
+  it("devrait permettre a un verificateur de recalculer le resultat", async function () {
+    const { vs, t } = await loadFixture(scrutin);
+    await time.increaseTo(t.re);
+
+    const recompte = [0n, 0n, 0n];
+    for (const e of await vs.queryFilter(vs.filters.Revealed(1))) {
+      recompte[Number(e.args.candidateId)]++;
+    }
+    expect(recompte).to.deep.equal([...(await vs.getResults(1))]);
+  });
 });
