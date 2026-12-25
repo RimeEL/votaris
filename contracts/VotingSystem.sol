@@ -75,36 +75,39 @@ contract VotingSystem {
 
     /// @notice Depose un engagement (le candidat reste secret a ce stade).
     function commitVote(uint256 electionId, bytes32 commitment) external {
-        // TODO (Sanaa):
-        //  - require(elections.electionExists(electionId), "No election");
-        //  - require(elections.isRegistered(electionId, msg.sender), "Not registered");
-        //  - require phase Commit :
-        //      block.timestamp >= elections.commitStart(electionId) &&
-        //      block.timestamp <  elections.commitEnd(electionId)
-        //  - require(!hasCommitted[electionId][msg.sender], "Already committed"); // 1 seul depot, pas de modif
-        //  - commitmentOf[electionId][msg.sender] = commitment;
-        //  - hasCommitted[electionId][msg.sender] = true;
-        //  - committedCount[electionId]++ ;
-        //  - emit Committed(electionId, msg.sender, commitment);
-        revert("TODO: commitVote");
+        require(elections.electionExists(electionId), "No election");
+        require(elections.isRegistered(electionId, msg.sender), "Not registered");
+        require(
+            block.timestamp >= elections.commitStart(electionId) &&
+                block.timestamp < elections.commitEnd(electionId),
+            "Not commit phase"
+        );
+        require(!hasCommitted[electionId][msg.sender], "Already committed");
+
+        commitmentOf[electionId][msg.sender] = commitment;
+        hasCommitted[electionId][msg.sender] = true;
+        committedCount[electionId]++;
+        emit Committed(electionId, msg.sender, commitment);
     }
 
     /// @notice Revele un vote : le contrat recalcule le hash et le compare a l'engagement.
     function revealVote(uint256 electionId, uint256 candidateId, bytes32 nonce) external {
-        // TODO (Sanaa):
-        //  - require phase Reveal :
-        //      block.timestamp >= elections.revealStart(electionId) &&
-        //      block.timestamp <  elections.revealEnd(electionId)
-        //  - require(hasCommitted[electionId][msg.sender], "No commit");
-        //  - require(!hasRevealed[electionId][msg.sender], "Already revealed");
-        //  - require(elections.candidateExists(electionId, candidateId), "Bad candidate");
-        //  - bytes32 expected = computeCommitment(electionId, msg.sender, candidateId, nonce);
-        //  - require(expected == commitmentOf[electionId][msg.sender], "Bad reveal"); // mauvais nonce/candidat
-        //  - hasRevealed[electionId][msg.sender] = true;
-        //  - revealedCount[electionId]++ ;
-        //  - _voteCount[electionId][candidateId]++ ;
-        //  - emit Revealed(electionId, msg.sender, candidateId);
-        revert("TODO: revealVote");
+        require(
+            block.timestamp >= elections.revealStart(electionId) &&
+                block.timestamp < elections.revealEnd(electionId),
+            "Not reveal phase"
+        );
+        require(hasCommitted[electionId][msg.sender], "No commit");
+        require(!hasRevealed[electionId][msg.sender], "Already revealed");
+        require(elections.candidateExists(electionId, candidateId), "Bad candidate");
+
+        bytes32 expected = computeCommitment(electionId, msg.sender, candidateId, nonce);
+        require(expected == commitmentOf[electionId][msg.sender], "Bad reveal");
+
+        hasRevealed[electionId][msg.sender] = true;
+        revealedCount[electionId]++;
+        _voteCount[electionId][candidateId]++;
+        emit Revealed(electionId, msg.sender, candidateId);
     }
 
     // ------------------------------------------------------------------
@@ -117,10 +120,9 @@ contract VotingSystem {
 
         uint256 n = elections.candidateCount(electionId);
         results = new uint256[](n);
-        // TODO (Sanaa): remplir le tableau depuis _voteCount.
-        // for (uint256 i = 0; i < n; i++) {
-        //     results[i] = _voteCount[electionId][i];
-        // }
+        for (uint256 i = 0; i < n; i++) {
+            results[i] = _voteCount[electionId][i];
+        }
     }
 
     /// @notice Nombre de votes engages mais jamais reveles (exclus du resultat).

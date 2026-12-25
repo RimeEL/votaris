@@ -89,44 +89,69 @@ contract ElectionManager is IElectionManager {
             "Invalid election timeline"
         );
 
-        // TODO (Rime):
-        //  1. electionId = ++electionCount; (les IDs commencent a 1)
-        //  2. enregistrer l'Election dans _elections[electionId] (exists = true, title, dates).
-        //  3. emit ElectionCreated(electionId, title);
-        //  4. return electionId;
-        revert("TODO: createElection");
+        electionId = ++electionCount; // les IDs commencent a 1
+
+        _elections[electionId] = Election({
+            exists: true,
+            title: title,
+            registrationDeadline: registrationDeadline,
+            commitStart: commitStart_,
+            commitEnd: commitEnd_,
+            revealStart: revealStart_,
+            revealEnd: revealEnd_,
+            candidateCount: 0
+        });
+
+        emit ElectionCreated(electionId, title);
+        return electionId;
     }
 
     /// @notice Ajoute un candidat (uniquement pendant la phase d'inscription).
     function addCandidate(uint256 electionId, string calldata name) external onlyAdmin {
-        // TODO (Rime):
-        //  - require(electionExists(electionId));
-        //  - require(getCurrentPhase(electionId) == Phase.Registration, "Registration closed");
-        //  - uint256 candidateId = _elections[electionId].candidateCount; (IDs continus a partir de 0)
-        //  - _candidates[electionId][candidateId] = Candidate(candidateId, name);
-        //  - _elections[electionId].candidateCount++ ;
-        //  - emit CandidateAdded(electionId, candidateId, name);
-        revert("TODO: addCandidate");
+        require(electionExists(electionId), "No election");
+        require(getCurrentPhase(electionId) == Phase.Registration, "Registration closed");
+
+        uint256 candidateId = _elections[electionId].candidateCount; // IDs continus a partir de 0
+        _candidates[electionId][candidateId] = Candidate(candidateId, name);
+        _elections[electionId].candidateCount++;
+
+        emit CandidateAdded(electionId, candidateId, name);
     }
 
     /// @notice Inscrit un electeur (uniquement pendant la phase d'inscription).
     function registerVoter(uint256 electionId, address voter) external onlyAdmin {
-        // TODO (Rime):
-        //  - require(electionExists(electionId));
-        //  - require(getCurrentPhase(electionId) == Phase.Registration, "Registration closed");
-        //  - _registered[electionId][voter] = true;
-        //  - emit VoterRegistered(electionId, voter);
-        revert("TODO: registerVoter");
+        _registerVoter(electionId, voter);
+    }
+
+    /// @notice Inscrit plusieurs electeurs en une transaction (pratique pour la demo).
+    function registerVoters(uint256 electionId, address[] calldata voters) external onlyAdmin {
+        for (uint256 i = 0; i < voters.length; i++) {
+            _registerVoter(electionId, voters[i]);
+        }
+    }
+
+    function _registerVoter(uint256 electionId, address voter) private {
+        require(electionExists(electionId), "No election");
+        require(getCurrentPhase(electionId) == Phase.Registration, "Registration closed");
+        require(voter != address(0), "Zero voter");
+
+        _registered[electionId][voter] = true;
+        emit VoterRegistered(electionId, voter);
     }
 
     /// @notice Derive la phase courante a partir de block.timestamp et des bornes de l'election.
+    /// @dev Si commitEnd < revealStart, l'intervalle [commitEnd, revealStart) est etiquete Reveal ;
+    ///      VotingSystem bloque de toute facon la revelation avant revealStart (double controle).
     function getCurrentPhase(uint256 electionId) public view returns (Phase) {
-        // TODO (Rime): renvoyer None si !exists, puis comparer block.timestamp aux bornes
-        //  (Registration avant commitStart, Commit, Reveal, Closed apres revealEnd).
-        if (!_elections[electionId].exists) {
+        Election storage e = _elections[electionId];
+        if (!e.exists) {
             return Phase.None;
         }
-        return Phase.None; // <-- a remplacer par la vraie logique
+        uint256 t = block.timestamp;
+        if (t < e.commitStart) return Phase.Registration;
+        if (t < e.commitEnd) return Phase.Commit;
+        if (t < e.revealEnd) return Phase.Reveal;
+        return Phase.Closed;
     }
 
     // ------------------------------------------------------------------
